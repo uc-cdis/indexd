@@ -65,6 +65,26 @@ def test_driver_init_does_not_create_record_hashes():
         assert count == 0, "driver created records hashes upon initilization"
 
 
+@pytest.mark.parametrize(
+    "present, missing",
+    [
+        ("content_created_date", "content_updated_date"),
+        ("content_updated_date", "content_created_date"),
+    ],
+)
+def test_serialize_partial_content_dates(present, missing):
+    index_ts = datetime(2024, 1, 2)
+    content_ts = datetime(2024, 1, 3)
+    record = IndexRecord(
+        created_date=index_ts, updated_date=index_ts, **{present: content_ts}
+    )
+
+    doc = record.to_document_dict()
+
+    assert doc[present] == content_ts.isoformat()
+    assert doc[missing] is None
+
+
 def test_driver_add_object_record():
     """
     Tests creation of a record.
