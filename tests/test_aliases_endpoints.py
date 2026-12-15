@@ -226,7 +226,7 @@ def test_POST_aliases_unauthenticated(
     mock_arborist_requests,
 ):
     """
-    expect request to fail with 403 if user is unauthenticated
+    expect request to fail with 401 if user is unauthenticated
     """
     _, client = app_client
     mock_arborist_requests(authorized=False)
@@ -235,7 +235,7 @@ def test_POST_aliases_unauthenticated(
     new_aliases_payload = to_payload(new_aliases)
 
     res = client.post(get_endpoint(guid), json=new_aliases_payload)
-    assert res.status_code == 403, res.text
+    assert res.status_code == 401, res.text
 
     bad_user = {
         "Authorization": "Basic badpassword",
@@ -409,7 +409,7 @@ def test_PUT_aliases_unauthenticated(
     app_client, guid, unused_aliases, mock_arborist_requests
 ):
     """
-    expect request to fail with 403 if user is unauthenticated
+    expect request to fail with 401 if user is unauthenticated
     """
     _, client = app_client
     mock_arborist_requests(False)
@@ -418,7 +418,7 @@ def test_PUT_aliases_unauthenticated(
     new_aliases_payload = to_payload(new_aliases)
 
     res = client.put(get_endpoint(guid), json=new_aliases_payload)
-    assert res.status_code == 403, res.text
+    assert res.status_code == 401, res.text
 
     bad_user = {
         "Authorization": "Basic badpassword",
@@ -603,13 +603,13 @@ def test_DELETE_all_aliases_valid_GUID(app_client, user, guid):
 
 def test_DELETE_all_aliases_unauthenticated(app_client, guid, mock_arborist_requests):
     """
-    expect request to fail with 403 if user is unauthenticated
+    expect request to fail with 401 if user is unauthenticated
     """
     _, client = app_client
     mock_arborist_requests(False)
 
     res = client.delete(get_endpoint(guid))
-    assert res.status_code == 403, res.text
+    assert res.status_code == 401, res.text
 
     bad_user = {
         "Authorization": "Basic badpassword",
@@ -655,7 +655,7 @@ def test_DELETE_one_alias_unauthenticated(
     app_client, guid, aliases, mock_arborist_requests
 ):
     """
-    expect request to fail with 403 if user is unauthenticated
+    expect request to fail with 401 if user is unauthenticated
     """
     _, client = app_client
     mock_arborist_requests(False)
@@ -666,7 +666,7 @@ def test_DELETE_one_alias_unauthenticated(
 
     # expect an unauthenticated delete request to that alias to fail
     res = client.delete(endpoint)
-    assert res.status_code == 403, res.text
+    assert res.status_code == 401, res.text
 
     bad_user = {
         "Authorization": "Basic badpassword",

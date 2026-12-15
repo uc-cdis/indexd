@@ -1223,6 +1223,7 @@ class SQLAlchemyIndexDriver(IndexDriverABC):
 
     async def add_version(
         self,
+        auth,
         current_did,
         form,
         new_did=None,
@@ -1256,6 +1257,8 @@ class SQLAlchemyIndexDriver(IndexDriverABC):
                 raise NoRecordFound("no record found")
             except MultipleResultsFound:
                 raise MultipleRecordsFound("multiple records found")
+
+            await auth.authorize("update", [u.resource for u in record.authz] + authz)
 
             baseid = record.baseid
             record = IndexRecord()

@@ -5,7 +5,7 @@ import json
 import pytest
 import requests
 
-from fastapi import Request, HTTPException
+from fastapi import Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 import mock
@@ -19,7 +19,7 @@ from gen3authz.client.arborist.client import ArboristClient
 from indexd import auth
 from indexd.app import get_app
 from indexd.auth import Auth
-from indexd.auth.errors import AuthError
+from indexd.auth.errors import AuthError, AuthzError
 from indexd.index.drivers.alchemy import Base as index_base
 from indexd.auth.drivers.alchemy import Base as auth_base
 from indexd.alias.drivers.alchemy import Base as alias_base
@@ -31,6 +31,11 @@ from indexd.index.drivers.single_table_alchemy import SingleTableSQLAlchemyIndex
 from starlette.testclient import TestClient
 
 POSTGRES_CONNECTION = "postgresql+asyncpg://postgres:postgres@localhost:5432/indexd_tests"  # pragma: allowlist secret
+
+# Matches the URL that `mock_arborist_requests` patches. The app only builds an
+# Arborist client when the auth driver is configured with one, so this has to be
+# set for the mocked Arborist responses to be reached at all.
+ARBORIST_URL = "http://arborist-service/"
 
 logger = get_logger(__name__, log_level="info")
 
@@ -123,7 +128,7 @@ def combined_default_and_single_table_settings(request):
         "driver": SQLAlchemyAliasDriver(POSTGRES_CONNECTION, poolclass=NullPool)
     }
     default_settings.settings["auth"] = SQLAlchemyAuthDriver(
-        POSTGRES_CONNECTION, poolclass=NullPool
+        POSTGRES_CONNECTION, arborist=ARBORIST_URL, poolclass=NullPool
     )
 
     default_settings.settings = {
@@ -168,7 +173,7 @@ def app_client():
         "driver": SQLAlchemyAliasDriver(POSTGRES_CONNECTION, poolclass=NullPool)
     }
     default_settings.settings["auth"] = SQLAlchemyAuthDriver(
-        POSTGRES_CONNECTION, poolclass=NullPool
+        POSTGRES_CONNECTION, arborist=ARBORIST_URL, poolclass=NullPool
     )
 
     # Pass the explicitly patched settings into the app!
@@ -226,7 +231,9 @@ def use_mock_authz(app_client, request):
     app, _ = app_client
 
     def _use_mock_authz(allowed_permissions=None):
-        # This fake function perfectly mimics your FastAPI Auth.authorize method
+        # Mimics Auth.authorize, including the error it raises on a denial, so
+        # tests using this fixture assert the same status code (401) and body
+        # that a real Arborist denial produces.
         async def mock_authorize(self_instance, method, resources, throw=True):
             if allowed_permissions is None:
                 return True
@@ -234,14 +241,14 @@ def use_mock_authz(app_client, request):
             # If they didn't provide resources, fail safely
             if not resources:
                 if throw:
-                    raise HTTPException(status_code=403, detail="Permission denied")
+                    raise AuthzError("Permission denied.")
                 return False
 
             # Check if every requested resource is in the allowed list
             for resource in resources:
                 if (method, resource) not in allowed_permissions:
                     if throw:
-                        raise HTTPException(status_code=403, detail="Permission denied")
+                        raise AuthzError("Permission denied.")
                     return False
 
             return True
@@ -250,8 +257,6 @@ def use_mock_authz(app_client, request):
         patched_authz = patch("indexd.auth.Auth.authorize", new=mock_authorize)
         patched_authz.start()
         request.addfinalizer(patched_authz.stop)
-
-    return _use_mock_authz
 
     return _use_mock_authz
 

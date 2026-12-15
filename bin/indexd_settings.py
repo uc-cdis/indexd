@@ -87,7 +87,7 @@ AUTH = SQLAlchemyAuthDriver(
         pgport=pgport,
         db=db,
     ),
-    arborist="http://localhost/",
+    arborist=environ.get("ARBORIST_URL", "http://localhost/"),
 )
 
 cloud_provider_map = environ.get("CLOUD_PROVIDER_MAP", None)

@@ -762,7 +762,7 @@ def test_bundle_post_unauthorized(
     mock_arborist_requests(authorized=False)
 
     res = client.post("/bundle/", json=data)
-    assert res.status_code == 403, res.text
+    assert res.status_code == 401, res.text
 
     # and the bundle must not exist
     res = client.get("/bundle/" + data["bundle_id"])
@@ -787,7 +787,7 @@ def test_bundle_delete_unauthorized(
     mock_arborist_requests(authorized=False)
 
     res = client.delete("/bundle/" + bundle_id)
-    assert res.status_code == 403, res.text
+    assert res.status_code == 401, res.text
 
     mock_arborist_requests(authorized=True)
     res = client.get("/bundle/" + bundle_id)

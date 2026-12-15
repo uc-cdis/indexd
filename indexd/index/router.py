@@ -578,9 +578,8 @@ async def add_index_record_version(
                 "content_updated_date cannot come before content_created_date"
             )
 
-    await auth.authorize("update", authz)
-
     did, baseid, rev = await router.index_driver.add_version(
+        auth,
         record,
         form,
         new_did=new_did,

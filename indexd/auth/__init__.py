@@ -1,5 +1,5 @@
 from authutils.token.fastapi import access_token
-from fastapi import Depends, HTTPException, Security
+from fastapi import Depends, Security
 from fastapi.security import (
     HTTPAuthorizationCredentials,
     HTTPBearer,
@@ -7,13 +7,12 @@ from fastapi.security import (
     HTTPBasicCredentials,
 )
 from starlette.requests import Request
-from starlette.status import HTTP_401_UNAUTHORIZED, HTTP_403_FORBIDDEN
 
 from gen3authz.client.arborist.errors import ArboristError
 
 from cdislogging import get_logger
 
-from indexd.auth.errors import AuthError
+from indexd.auth.errors import AuthError, AuthzError, BaseAuthError
 
 logger = get_logger(__name__)
 
@@ -41,7 +40,7 @@ class Auth:
         """
         Check `method` access on `resource` for service 'indexd'.
 
-        Returns None if the request is authorized, raises AuthError otherwise.
+        Returns None if the request is authorized. Raises AuthError otherwise.
         """
         if not self.arborist:
             raise AuthError(
@@ -76,7 +75,7 @@ class Auth:
                 )
 
         if not is_admin:
-            raise AuthError("Permission denied.")
+            raise AuthzError("Permission denied.")
 
     async def authorize(
         self,
@@ -84,6 +83,14 @@ class Auth:
         resources: list,
         throw: bool = True,
     ) -> bool:
+        """
+        Return True if the request may perform `method` on `resources`.
+
+        When `throw` is set, failures raise the same errors the Flask app did,
+        so indexd.app's AuthError/AuthzError handlers give callers the status
+        code and body shape they had before the FastAPI port:
+        When `throw` is unset, failures return False instead.
+        """
         if self.basic_auth:
             try:
                 await self.auth_driver.auth(
@@ -92,46 +99,31 @@ class Auth:
                 )
                 return True
 
-            except AuthError as e:
+            except AuthError:
                 logger.error(
                     "Basic Authorization failed: Invalid username or password."
                 )
                 if throw:
-                    raise HTTPException(
-                        HTTP_401_UNAUTHORIZED, "Invalid username or password."
-                    )
+                    raise
                 return False
 
-        token = (
-            self.bearer_token.credentials
-            if self.bearer_token and hasattr(self.bearer_token, "credentials")
-            else None
-        )
+        token = self.bearer_token.credentials if self.bearer_token else None
 
         try:
             await self.authz(token, method, resources)
-            authorized = True
-        except (AuthError, ArboristError) as e:
-            logger.error(f"Authorization check failed: {e}")
-            authorized = False
-
-        if not authorized:
+            return True
+        except (BaseAuthError, ArboristError) as err:
             logger.error(
-                f"Authorization error: user must have '{method}' access on {resources} for service 'audit'."
+                f"Authorization error: user must have '{method}' access on "
+                f"{resources} for service 'indexd'. Details: {err}"
             )
-            if throw:
-                if not self.basic_auth and not self.bearer_token:
-                    raise HTTPException(
-                        status_code=HTTP_403_FORBIDDEN,
-                        detail="Authentication required",
-                        headers={"WWW-Authenticate": "Basic"},
-                    )
-                raise HTTPException(
-                    HTTP_401_UNAUTHORIZED,
-                    "Permission denied",
-                )
-
-        return authorized
+            if not throw:
+                return False
+            if isinstance(err, ArboristError):
+                # a transport failure is not a decision; the Flask app surfaced
+                # these as AuthzError too
+                raise AuthzError(err)
+            raise
 
 
 async def require_basic_auth(auth: Auth = Depends(Auth)) -> Auth:

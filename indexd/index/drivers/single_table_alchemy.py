@@ -871,7 +871,7 @@ class SingleTableSQLAlchemyIndexDriver(IndexDriverABC):
             if rev != record.rev:
                 raise RevisionMismatch("revision mismatch")
 
-            await auth.authorize("delete", [u.resource for u in record.authz])
+            await auth.authorize("delete", record.authz or [])
 
             size = record.size if record.size is not None else 0
             await update_stats(session, -1, -1 * size)
@@ -880,6 +880,7 @@ class SingleTableSQLAlchemyIndexDriver(IndexDriverABC):
 
     async def add_version(
         self,
+        auth,
         current_guid,
         form,
         new_did=None,
@@ -913,6 +914,8 @@ class SingleTableSQLAlchemyIndexDriver(IndexDriverABC):
                 raise NoRecordFound("no record found")
             except MultipleResultsFound:
                 raise MultipleRecordsFound("multiple records found")
+
+            await auth.authorize("update", record.authz + authz)
 
             baseid = record.baseid
             record = Record()

@@ -136,14 +136,21 @@ def app_init(app, settings=None):
     validate_config(app_settings)
     app.settings = app_settings
 
-    logger.info("Initializing Arborist client")
-    if os.environ.get("ARBORIST_URL"):
+    arborist_url = getattr(
+        app_settings.get("auth"), "arborist_url", None
+    ) or os.environ.get("ARBORIST_URL")
+    if arborist_url:
+        logger.info(f"Initializing Arborist client at {arborist_url}")
         app.arborist_client = ArboristClient(
-            arborist_base_url=os.environ["ARBORIST_URL"],
+            arborist_base_url=arborist_url,
             logger=logger,
         )
     else:
-        app.arborist_client = ArboristClient(logger=logger)
+        logger.warning(
+            "No Arborist URL configured: set `arborist=` on the AUTH driver in "
+            "local_settings.py."
+        )
+        app.arborist_client = None
 
     app.auth = app_settings["auth"]
     app.hostname = os.environ.get("HOSTNAME") or "http://example.io"

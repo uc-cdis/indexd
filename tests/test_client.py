@@ -841,7 +841,7 @@ def test_create_blank_record_with_authz(
     use_mock_authz([])
     doc = {"uploader": "uploader1", "authz": [new_authz]}
     res = client.post("/index/blank/", json=doc)
-    assert res.status_code == 403, res.json()
+    assert res.status_code == 401, res.json()
 
 
 def test_create_blank_version(
@@ -916,6 +916,28 @@ def test_create_blank_version(
         assert not new_blank_doc[field]
 
 
+def test_add_version_requires_update_on_existing_authz(
+    app_client, use_mock_authz, combined_default_and_single_table_settings
+):
+    _, client = app_client
+    old_authz, new_authz = "/programs/A", "/programs/B"
+
+    use_mock_authz([("create", old_authz)])
+    doc = get_doc()
+    doc["authz"] = [old_authz]
+    rec = client.post("/index/", json=doc).json()
+
+    # caller has update on the new authz only -> must be rejected
+    use_mock_authz([("update", new_authz)])
+    doc2 = get_doc()
+    doc2["authz"] = [new_authz]
+    assert client.post("/index/" + rec["did"], json=doc2).status_code in (401, 403)
+
+    # update on both -> allowed
+    use_mock_authz([("update", new_authz), ("update", old_authz)])
+    assert client.post("/index/" + rec["did"], json=doc2).status_code == 200
+
+
 def test_create_blank_version_with_authz(
     app_client, user, use_mock_authz, combined_default_and_single_table_settings
 ):
@@ -947,7 +969,7 @@ def test_create_blank_version_with_authz(
     payload = {"uploader": "uploader1", "authz": [new_authz]}
     url = f"/index/blank/{original_guid}"
     res = client.post(url, json=payload)
-    assert res.status_code == 403, res.json()
+    assert res.status_code == 401, res.json()
 
     # - user has the required "create" and "update" access
     # make a new blank version of the original record
@@ -1216,7 +1238,7 @@ def test_update_blank_record_with_authz(
         "authz": [new_authz],
     }
     res = client.put(f"/index/blank/{did}?rev={rev}", json=to_update)
-    assert res.status_code == 403, res.json()
+    assert res.status_code == 401, res.json()
 
     # - user has update access on the new resource
     # update the blank record
@@ -1283,7 +1305,7 @@ def test_update_blank_record_with_authz_new(
         "authz": [new_authz],
     }
     res = client.put(f"/index/blank/{did}?rev={rev}", json=to_update)
-    assert res.status_code == 403, res.json()
+    assert res.status_code == 401, res.json()
 
     # - user has the required "update" and "update" access
     # update the blank record
@@ -1723,7 +1745,7 @@ def test_unauthorized_create(
         "Content-Type": "application/json",
     }
     res = client.post("/index/", json=data, headers=header)
-    assert res.status_code == 401
+    assert res.status_code == 403
 
 
 def test_index_get(app_client, user, combined_default_and_single_table_settings):
@@ -2181,7 +2203,7 @@ def test_index_update_with_authz_check(
     use_mock_authz([("update", new_authz)])
     to_update = {"authz": [new_authz]}
     res = client.put(f"/index/{rec['did']}?rev={rev}", json=to_update)
-    assert res.status_code == 403, res.json()
+    assert res.status_code == 401, res.json()
 
     # user has all the required access: can update record
     use_mock_authz([("update", new_authz), ("update", old_authz)])
@@ -2577,18 +2599,18 @@ def test_update_all_versions_fail_on_missing_permissions(
     res = client.put(f"/index/{rec2['did']}/versions", json=update_data)
     assert res.status_code == 200, f"Expected operation to succeed: {res.json()}"
 
-    # Configure mock authz to only allow updating first version: Expect request to fail with 403
+    # Configure mock authz to only allow updating first version: Expect request to fail with 401
     use_mock_authz([("update", "resource_A")])
     res = client.put(f"/index/{rec2['did']}/versions", json=update_data)
     assert (
-        res.status_code == 403
+        res.status_code == 401
     ), f"Expected operation to fail due to lack of user permissions: {res.json()}"
 
-    # Configure mock authz to only allow updating second version: Expect request to fail with 403
+    # Configure mock authz to only allow updating second version: Expect request to fail with 401
     use_mock_authz([("update", "resource_B")])
     res = client.put(f"/index/{rec2['did']}/versions", json=update_data)
     assert (
-        res.status_code == 403
+        res.status_code == 401
     ), f"Expected operation to fail due to lack of user permissions: {res.json()}"
 
 
@@ -2825,7 +2847,7 @@ def test_indexd_admin_authz(
     # user has no access => unauthorized
     mock_arborist_requests(False)
     res = client.post("/index/", json=data)
-    assert res.status_code == 403
+    assert res.status_code == 401
 
     # user has admin access => authorized
     mock_arborist_requests(

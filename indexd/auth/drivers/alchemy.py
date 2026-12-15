@@ -45,6 +45,8 @@ class SQLAlchemyAuthDriver(AuthDriverABC):
             bind=self.engine, class_=AsyncSession, expire_on_commit=False
         )
 
+        self.arborist_url = arborist
+
         if arborist is not None:
             arborist = ArboristClient(arborist_base_url=arborist)
         self.arborist = arborist

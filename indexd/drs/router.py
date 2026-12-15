@@ -223,7 +223,7 @@ async def post_drs_records(request: Request):
     return JSONResponse(content=ret, status_code=200)
 
 
-@router.post("/ga4gh/drs/v1/objects")
+@router.get("/ga4gh/drs/v1/objects")
 async def get_drs_objects(request: Request):
     """Returns DRS objects for each provided DRS object id.
     Expects 'bulk_object_ids' in request body"""
