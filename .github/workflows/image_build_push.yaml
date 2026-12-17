@@ -5,6 +5,7 @@ on: push
 jobs:
   ci:
     name: Build Image and Push to Quay
+    # TODO FIXME do not merge this, testing a branch
     uses: uc-cdis/.github/.github/workflows/image_build_push.yaml@chore/images
     secrets:
       ECR_AWS_ACCESS_KEY_ID: ${{ secrets.ECR_AWS_ACCESS_KEY_ID }}
