@@ -22,4 +22,4 @@ jobs:
     with:
        python-version: '3.13'
        test-script: 'tests/ci_commands_script.sh'
-       run-coveralls: true
+       run-coveralls: ${{ github.repository == 'uc-cdis/indexd' }}

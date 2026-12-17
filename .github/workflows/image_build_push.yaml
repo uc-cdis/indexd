@@ -1,11 +1,20 @@
-name: Build Image and Push to Quay
+name: Build Image and Push
 
 on: push
 
 jobs:
   ci:
-    name: Build Image and Push to Quay
-    uses: uc-cdis/.github/.github/workflows/image_build_push.yaml@master
+    if: >-
+      (github.repository == 'uc-cdis/indexd-private') == (
+        github.event_name == 'push' && (
+          startsWith(github.ref, 'refs/heads/private/') ||
+          (startsWith(github.ref, 'refs/tags/') && endsWith(github.ref_name, '-private'))
+        )
+      )
+    uses: uc-cdis/.github/.github/workflows/image_build_push_native.yaml@master
+    with:
+      USE_ECR_ONLY: ${{ github.repository == 'uc-cdis/indexd-private' }}
+      OVERRIDE_REPO_NAME: indexd
     secrets:
       ECR_AWS_ACCESS_KEY_ID: ${{ secrets.ECR_AWS_ACCESS_KEY_ID }}
       ECR_AWS_SECRET_ACCESS_KEY: ${{ secrets.ECR_AWS_SECRET_ACCESS_KEY }}
