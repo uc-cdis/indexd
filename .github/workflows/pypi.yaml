@@ -8,6 +8,8 @@ on:
 jobs:
   PyPIPoetryPublish:
     name: PyPI Poetry Publish
+    # Private release tags (`*-private`) in uc-cdis/indexd-private must not publish to public PyPI
+    if: github.repository == 'uc-cdis/indexd'
     uses: uc-cdis/.github/.github/workflows/python_package_index_publish.yaml@master
     with:
         PYTHON_VERSION: '3.13'
