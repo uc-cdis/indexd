@@ -130,7 +130,7 @@ class IndexRecord(Base):
         )
         content_updated_date = (
             self.content_updated_date.isoformat()
-            if self.content_created_date is not None
+            if self.content_updated_date is not None
             else None
         )
 

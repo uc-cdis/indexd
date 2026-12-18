@@ -244,6 +244,34 @@ def test_timestamps_none(client, user, combined_default_and_single_table_setting
     assert drs_resp.json["index_updated_time"] == record_resp.json["updated_date"]
 
 
+def test_timestamps_after_content_created_date_only_put(
+    user, combined_default_and_single_table_settings
+):
+    client = combined_default_and_single_table_settings.test_client()
+    data = get_doc(has_content_updated_date=False, has_content_created_date=False)
+    create_resp = client.post("/index/", json=data, headers=user)
+    assert create_resp.status_code == 200
+    did = create_resp.json["did"]
+    created = "2023-03-12T17:02:54"
+
+    put_resp = client.put(
+        f"/index/{did}?rev={create_resp.json['rev']}",
+        json={"content_created_date": created},
+        headers=user,
+    )
+    assert put_resp.status_code == 200
+
+    record_resp = client.get(f"/index/{did}")
+    assert record_resp.status_code == 200
+    assert record_resp.json["content_created_date"] == created
+    assert record_resp.json["content_updated_date"] is None
+
+    drs_resp = client.get(f"/ga4gh/drs/v1/objects/{did}")
+    assert drs_resp.status_code == 200
+    assert drs_resp.json["created_time"] == created
+    assert drs_resp.json.get("updated_time") is None
+
+
 def test_drs_get_description(client, user, combined_default_and_single_table_settings):
     data = get_doc(has_description=True)
     res_1 = client.post("/index/", json=data, headers=user)
